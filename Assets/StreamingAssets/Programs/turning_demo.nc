@@ -1,0 +1,12 @@
+(Lokotronic CNC Simulator - sample program)
+G21 G40 G99
+G50 S3000
+T0101
+G97 S800 M03
+G00 X40 Z2
+G01 Z-25 F0.20
+G01 X30
+G01 Z-50
+G00 X50 Z10
+M05
+M30
