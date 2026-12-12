@@ -10,6 +10,7 @@ import {
   MachineState,
   Segment,
   ToolDef,
+  WorkOffset,
   Workpiece,
 } from '../engine/latheSim';
 import { cutSegment, makeStock } from '../engine/material';
@@ -36,6 +37,7 @@ export function useSimulator() {
   const [activeProg, setActiveProg] = useState(0);
   const [fileName, setFileName] = useState('desbaste_basico.nc');
   const [wp, setWp] = useState<Workpiece>(defaultWorkpiece);
+  const [g54] = useState<WorkOffset>({ x: 0, z: 0 });
   const [tools, setTools] = useState<ToolDef[]>(defaultTools);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [debug, setDebug] = useState(false);
@@ -249,6 +251,7 @@ export function useSimulator() {
     fileName,
     setFileName,
     wp,
+    g54,
     setWp: (w: Workpiece) => {
       setWp(w);
       resetMotion(w);

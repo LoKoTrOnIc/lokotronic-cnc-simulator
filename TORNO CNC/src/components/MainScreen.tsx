@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { colors } from '../theme';
 import type { SimApi } from '../state/useSimulator';
 import { XzView } from './XzView';
+import type { GfxStats } from './LatheGL';
 import { Glyph } from './Icons';
 import {
   CalcPanel,
@@ -58,6 +60,7 @@ function clock(t: number) {
 
 export function MainScreen({ sim }: { sim: SimApi }) {
   const { machine } = sim;
+  const [gfx, setGfx] = useState<GfxStats>({ fps: 0, poly: 0, vram: 0, img: 0, spt: 0 });
   const { width } = useWindowDimensions();
   const codeWidth = Math.max(250, Math.min(430, Math.round(width * 0.3)));
   return (
@@ -66,6 +69,12 @@ export function MainScreen({ sim }: { sim: SimApi }) {
         <Sq name="menu" onPress={() => sim.setOverlay('menu')} />
         <View style={styles.clockBox}>
           <Text style={styles.timer}>{clock(machine.time)}</Text>
+          <Text style={styles.gfx} numberOfLines={1}>
+            OpenGLES | VRAM: {gfx.vram.toFixed(2)} | FPS: {gfx.fps.toFixed(1)}
+          </Text>
+          <Text style={styles.gfx} numberOfLines={1}>
+            POLY: {gfx.poly} | IMG: {gfx.img} | SPT: {gfx.spt}
+          </Text>
         </View>
         <View style={{ flex: 1 }} />
         <Sq name="gear" onPress={() => sim.setOverlay('tools')} />
@@ -113,7 +122,7 @@ export function MainScreen({ sim }: { sim: SimApi }) {
         </View>
 
         <View style={styles.stage}>
-          <XzView sim={sim} />
+          <XzView sim={sim} onStats={setGfx} />
         </View>
 
         {sim.codeOpen ? (
@@ -188,21 +197,23 @@ export function MainScreen({ sim }: { sim: SimApi }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#121820' },
   topBar: {
-    height: 46,
+    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 6,
     gap: 4,
     backgroundColor: '#141b24',
   },
-  clockBox: { marginLeft: 6, width: 148 },
+  clockBox: { marginLeft: 6, width: 236 },
   timer: {
     color: '#f4f7fb',
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '600',
     fontFamily: 'monospace',
     letterSpacing: 0.5,
+    lineHeight: 20,
   },
+  gfx: { color: '#9fb3c8', fontFamily: 'monospace', fontSize: 8, lineHeight: 11 },
   body: { flex: 1, flexDirection: 'row', paddingBottom: 6, paddingRight: 6 },
   leftCol: { width: 196, flexDirection: 'row' },
   leftRail: {

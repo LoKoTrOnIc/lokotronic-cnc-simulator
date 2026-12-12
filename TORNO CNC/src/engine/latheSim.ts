@@ -44,6 +44,58 @@ export type Workpiece = {
   color: string;
 };
 
+/** Work zero (the X/Z cross) relative to the blank.
+ *  x: diameter shift from the spindle centerline.
+ *  z: shift from the free face, positive away from the chuck.
+ *  0,0 puts the cross on the center of the face. */
+export type WorkOffset = { x: number; z: number };
+
+/** Chuck body behind the tail of the blank. Makes L1 = length + 22, as in the reference screen. */
+export const CHUCK_BODY = 22;
+
+export type PartLayout = {
+  length: number;
+  clamped: number;
+  stick: number;
+  l1: number;
+  l2: number;
+  l3: number;
+  l4: number;
+  faceZ: number;
+  centerY: number;
+  jawFaceZ: number;
+  tailZ: number;
+  diameter: number;
+};
+
+/** Places the blank in the chuck and the G54 cross in work coordinates (cross at 0,0). */
+export function partLayout(wp: Workpiece, g54: WorkOffset): PartLayout {
+  const length = Math.max(1, wp.length);
+  const clamped = Math.min(Math.max(0, wp.clampedLength), length);
+  const stick = length - clamped;
+  const faceZ = -g54.z;
+  const centerY = -g54.x / 2;
+  return {
+    length,
+    clamped,
+    stick,
+    l1: length + CHUCK_BODY,
+    l2: clamped,
+    l3: stick,
+    l4: clamped,
+    faceZ,
+    centerY,
+    jawFaceZ: faceZ - stick,
+    tailZ: faceZ - length,
+    diameter: Math.max(1, wp.diameter),
+  };
+}
+
+export function toolFromT(value: number): number {
+  const n = value >= 100 ? Math.floor(value / 100) : Math.round(value);
+  return Math.max(1, Math.min(12, n || 1));
+}
+
 export type ToolDef = {
   position: number;
   type: 'external' | 'internal' | 'na';
