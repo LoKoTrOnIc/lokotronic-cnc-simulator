@@ -24,7 +24,28 @@ export type Overlay =
   | 'tools'
   | 'calc'
   | 'help'
-  | 'editor';
+  | 'editor'
+  | 'settings';
+
+export type SimSettings = {
+  language: 'ESPAÑOL' | 'ENGLISH';
+  units: 'MÉTRICO' | 'PULGADAS';
+  speed: 1 | 2 | 4 | 8;
+  gcode: 'A' | 'B' | 'C';
+  debugMode: 'MODELO COMPLETO' | 'SOLO TRAYECTORIA';
+  update3d: 'CONTINUO' | 'AL FINAL';
+  quality: 'BAJA' | 'MEDIA' | 'ALTA';
+};
+
+const defaultSettings = (): SimSettings => ({
+  language: 'ESPAÑOL',
+  units: 'MÉTRICO',
+  speed: 1,
+  gcode: 'A',
+  debugMode: 'MODELO COMPLETO',
+  update3d: 'CONTINUO',
+  quality: 'MEDIA',
+});
 
 const emptyPrograms = () => ['', '', '', '', ''];
 
@@ -40,6 +61,7 @@ export function useSimulator() {
   const [g54] = useState<WorkOffset>({ x: 0, z: 0 });
   const [tools, setTools] = useState<ToolDef[]>(defaultTools);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [settings, setSettingsState] = useState<SimSettings>(defaultSettings);
   const [debug, setDebug] = useState(false);
   const [codeOpen, setCodeOpen] = useState(true);
   const [sound, setSound] = useState(true);
@@ -93,6 +115,7 @@ export function useSimulator() {
       lastTs.current = null;
       setStock(makeStock(w));
       setAlarm(undefined);
+      setDebug(false);
       setCurrentBlock(0);
       setModals({
         f: 0,
@@ -126,6 +149,44 @@ export function useSimulator() {
     compile();
     resetMotion();
   }, [compile, resetMotion]);
+
+  const fastRun = useCallback(() => {
+    const segs = compile();
+    if (!segs.length) {
+      setAlarm('No hay movimientos en el programa');
+      return;
+    }
+    setPlaying(false);
+    const next = makeStock(wp);
+    const trail: { x: number; z: number; rapid: boolean }[] = [];
+    let last = { x: HOME.x, z: HOME.z };
+    let block = 0;
+    let feed = 0;
+    let speed = 0;
+    let time = 0;
+    for (const seg of segs) {
+      cutSegment(next, seg, -g54.z);
+      trail.push({ x: seg.to.x, z: seg.to.z, rapid: seg.kind === 'rapid' });
+      last = seg.to;
+      block = seg.blockIndex;
+      feed = seg.feed;
+      speed = seg.speed;
+      time += seg.duration;
+    }
+    stockRef.current = next;
+    setStock(next);
+    setTrail(trail.slice(-400));
+    setPos(last);
+    setCurrentBlock(block);
+    setSegIndex(segs.length);
+    setSegT(1);
+    segIndexRef.current = segs.length;
+    segTRef.current = 1;
+    setClock(time);
+    setModals({ f: feed, s: speed, g: ['G01'] });
+    setDebug(true);
+    setAlarm(undefined);
+  }, [compile, g54.z, wp]);
 
   const step = useCallback(() => {
     const segs = segmentsRef.current.length ? segmentsRef.current : compile();
@@ -262,6 +323,12 @@ export function useSimulator() {
     setOverlay,
     debug,
     setDebug,
+    settings,
+    setSettings: (next: SimSettings) => {
+      setSettingsState(next);
+      setSpeedMul(next.speed);
+    },
+    fastRun,
     codeOpen,
     setCodeOpen,
     sound,

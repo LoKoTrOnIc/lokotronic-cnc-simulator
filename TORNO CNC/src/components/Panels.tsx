@@ -12,7 +12,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 import { Glyph } from './Icons';
 import { EXAMPLES, EXAMPLE_FOLDERS } from '../engine/examples';
 import { colors } from '../theme';
-import type { SimApi } from '../state/useSimulator';
+import type { SimApi, SimSettings } from '../state/useSimulator';
 import type { ToolDef, Workpiece } from '../engine/latheSim';
 
 function Shell({
@@ -387,6 +387,70 @@ export function HelpPanel({ onEsc }: { onEsc: () => void }) {
   );
 }
 
+function cycleOpt<T>(list: readonly T[], current: T, dir: 1 | -1): T {
+  const i = Math.max(0, list.indexOf(current));
+  return list[(i + dir + list.length) % list.length];
+}
+
+function SettingOpt({
+  label,
+  value,
+  onPrev,
+  onNext,
+}: {
+  label: string;
+  value: string;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <View style={styles.setField}>
+      <Text style={styles.setLbl}>{label}</Text>
+      <View style={styles.setLine}>
+        <View style={styles.setVal}>
+          <Text style={styles.setValTxt} numberOfLines={1}>{value}</Text>
+        </View>
+        <Pressable style={styles.setArrow} onPress={onPrev}><Text style={styles.setArrowTxt}>‹</Text></Pressable>
+        <Pressable style={styles.setArrow} onPress={onNext}><Text style={styles.setArrowTxt}>›</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function SettingsPanel({ sim }: { sim: SimApi }) {
+  const [s, setS] = useState<SimSettings>(sim.settings);
+  const patch = (p: Partial<SimSettings>) => setS({ ...s, ...p });
+  const speeds = [1, 2, 4, 8] as const;
+  return (
+    <View style={styles.overlay}>
+      <View style={styles.setCard}>
+        <View style={styles.setCols}>
+          <View style={styles.setCol}>
+            <SettingOpt label="IDIOMA:" value={s.language} onPrev={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, -1) })} onNext={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, 1) })} />
+            <SettingOpt label="SISTEMA DE MEDIDAS:" value={s.units} onPrev={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, -1) })} onNext={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, 1) })} />
+            <SettingOpt label="VELOCIDAD:" value={`x${s.speed}`} onPrev={() => patch({ speed: cycleOpt(speeds, s.speed, -1) })} onNext={() => patch({ speed: cycleOpt(speeds, s.speed, 1) })} />
+            <SettingOpt label="SISTEMA DE CÓDIGO:" value={s.gcode} onPrev={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, -1) })} onNext={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, 1) })} />
+          </View>
+          <View style={styles.setCol}>
+            <SettingOpt label="SIMULACIÓN EN MODO DEBUG:" value={s.debugMode} onPrev={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, -1) })} onNext={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, 1) })} />
+            <SettingOpt label="ACTUALIZACIÓN 3D:" value={s.update3d} onPrev={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, -1) })} onNext={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, 1) })} />
+            <SettingOpt label="CALIDAD DEL MODELO:" value={s.quality} onPrev={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, -1) })} onNext={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, 1) })} />
+            <Pressable
+              style={styles.setOk}
+              onPress={() => {
+                sim.setSettings(s);
+                sim.setOverlay(null);
+              }}
+            >
+              <Text style={styles.setOkTxt}>OK</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function RadialMenu({ sim }: { sim: SimApi }) {
   const items: { label: string; icon: string; act: () => void; color: string }[] = [
     { label: 'Pieza', icon: 'cyl', color: '#7a6420', act: () => sim.setOverlay('workpiece') },
@@ -557,4 +621,24 @@ const styles = StyleSheet.create({
   hub: { position: 'absolute', backgroundColor: '#070b10', borderWidth: 2, borderColor: '#9eacb5', alignItems: 'center', justifyContent: 'center' },
   hubTitle: { color: '#dff8ff', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   hubSub: { color: colors.muted, fontSize: 8, marginTop: 4, letterSpacing: 1 },
+  setCard: {
+    width: '86%',
+    maxWidth: 760,
+    backgroundColor: '#232a33',
+    borderWidth: 1,
+    borderColor: '#8ea0ae',
+    borderRadius: 4,
+    padding: 16,
+  },
+  setCols: { flexDirection: 'row', gap: 22 },
+  setCol: { flex: 1, gap: 12 },
+  setField: { gap: 4 },
+  setLbl: { color: '#d5e2ec', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  setLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  setVal: { flex: 1, height: 36, justifyContent: 'center', backgroundColor: '#0c1218', borderWidth: 1, borderColor: '#5d6d7c', paddingHorizontal: 10 },
+  setValTxt: { color: '#eef6fb', fontWeight: '700', fontSize: 13 },
+  setArrow: { width: 34, height: 36, backgroundColor: '#1a6d66', alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  setArrowTxt: { color: '#f3fffd', fontSize: 22, fontWeight: '700', marginTop: -2 },
+  setOk: { marginTop: 8, height: 40, backgroundColor: '#2f6f86', alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  setOkTxt: { color: '#f4fbff', fontWeight: '800', letterSpacing: 1 },
 });

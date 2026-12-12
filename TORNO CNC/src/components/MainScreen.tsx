@@ -10,6 +10,7 @@ import {
   FilePanel,
   HelpPanel,
   RadialMenu,
+  SettingsPanel,
   ToolsPanel,
   WorkpiecePanel,
 } from './Panels';
@@ -77,12 +78,12 @@ export function MainScreen({ sim }: { sim: SimApi }) {
           </Text>
         </View>
         <View style={{ flex: 1 }} />
-        <Sq name="gear" onPress={() => sim.setOverlay('tools')} />
+        <Sq name="gear" onPress={() => sim.setOverlay('settings')} />
         <Sq name="door" onPress={() => {}} />
         <Sq name="coolant" onPress={() => {}} />
         <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
         <Pressable
-          onPress={() => sim.setDebug(!sim.debug)}
+          onPress={sim.fastRun}
           style={[styles.sq, styles.sqWide, sim.debug && styles.sqOn]}
         >
           <Text style={styles.debugLbl}>DEBUG</Text>
@@ -171,6 +172,7 @@ export function MainScreen({ sim }: { sim: SimApi }) {
       {sim.overlay === 'open' ? <FilePanel sim={sim} mode="open" /> : null}
       {sim.overlay === 'save' ? <FilePanel sim={sim} mode="save" /> : null}
       {sim.overlay === 'help' ? <HelpPanel onEsc={() => sim.setOverlay(null)} /> : null}
+      {sim.overlay === 'settings' ? <SettingsPanel sim={sim} /> : null}
       {sim.overlay === 'editor' ? (
         <View style={styles.fullEditWrap}>
           <View style={styles.fullEditBar}>

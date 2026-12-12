@@ -79,12 +79,8 @@ export function Glyph({ name, size = 20, color = '#d7e8f2' }: Props) {
     case 'gear':
       return (
         <Svg {...s}>
+          <Path d="M12 3 L19.5 7.2 V16.8 L12 21 L4.5 16.8 V7.2 Z" stroke={color} strokeWidth={sw} fill="none" />
           <Circle cx="12" cy="12" r="3" stroke={color} strokeWidth={sw} fill="none" />
-          <Path
-            d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.5 5.5 L7.6 7.6 M16.4 16.4 L18.5 18.5 M18.5 5.5 L16.4 7.6 M7.6 16.4 L5.5 18.5"
-            stroke={color}
-            strokeWidth={sw}
-          />
         </Svg>
       );
     case 'door':
@@ -124,8 +120,8 @@ export function Glyph({ name, size = 20, color = '#d7e8f2' }: Props) {
     case 'shot':
       return (
         <Svg {...s}>
-          <Path d="M4 8 H8 L10 6 H16 L18 8 H20 V18 H4 Z" stroke={color} strokeWidth={sw} fill="none" />
-          <Circle cx="12" cy="13" r="3" stroke={color} strokeWidth={sw} fill="none" />
+          <Path d="M3.5 5.5 L14 12 L3.5 18.5 Z" fill={color} />
+          <Rect x="17" y="4.5" width="3.2" height="15" fill={color} />
         </Svg>
       );
     case 'speaker':

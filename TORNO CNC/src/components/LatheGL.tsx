@@ -22,11 +22,12 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
   }, []);
 
   const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
-    const glAny = gl as ExpoWebGLRenderingContext & {
-      getContextAttributes?: () => { alpha: boolean };
-    };
+    const glAny = gl as ExpoWebGLRenderingContext & { getContextAttributes?: () => { alpha?: boolean } | null };
     const readAttrs = glAny.getContextAttributes?.bind(glAny);
-    glAny.getContextAttributes = () => readAttrs?.() ?? { alpha: false, antialias: false, depth: true, stencil: false };
+    (gl as unknown as { getContextAttributes: () => { alpha: boolean } }).getContextAttributes = () => {
+      const attrs = readAttrs?.();
+      return { alpha: attrs?.alpha ?? false };
+    };
 
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
@@ -173,7 +174,8 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
       const lastI = radii.length - 1;
       pts.push(new THREE.Vector2(Math.max(0.35, radii[lastI]), layout.faceZ - lastI * step));
       pts.sort((a, b) => a.y - b.y);
-      const geo = new THREE.LatheGeometry(pts, 48);
+      const sides = sim.settings.quality === 'BAJA' ? 16 : sim.settings.quality === 'ALTA' ? 48 : 28;
+      const geo = new THREE.LatheGeometry(pts, sides);
       geo.rotateZ(-Math.PI / 2);
       geo.computeVertexNormals();
       bytes -= stockBytes;
@@ -266,7 +268,7 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
         buildFixture(sim, layout);
       }
       const sample = sim.stock.radii;
-      const nextRadii = `${sample.length}:${sample[0]}:${sample[Math.floor(sample.length / 2)]}:${sample[sample.length - 1]}`;
+      const nextRadii = `${sim.settings.quality}:${sample.length}:${sample[0]}:${sample[Math.floor(sample.length / 2)]}:${sample[sample.length - 1]}`;
       if (nextRadii !== radiiKey) {
         radiiKey = nextRadii;
         buildStock(sim, layout);
