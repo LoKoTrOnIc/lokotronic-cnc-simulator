@@ -41,7 +41,8 @@ export function useSimulator() {
   const [debug, setDebug] = useState(false);
   const [codeOpen, setCodeOpen] = useState(true);
   const [sound, setSound] = useState(true);
-  const [viewMode, setViewMode] = useState<'xz' | 'machine'>('xz');
+  const [viewMode, setViewMode] = useState<'xz' | 'close' | 'machine'>('xz');
+  const [camera, setCamera] = useState({ zoom: 1, x: 0, y: 0 });
   const [playing, setPlaying] = useState(false);
   const [speedMul, setSpeedMul] = useState(1);
   const [clock, setClock] = useState(0);
@@ -263,7 +264,13 @@ export function useSimulator() {
     sound,
     setSound,
     viewMode,
-    setViewMode,
+    setViewMode: (mode: 'xz' | 'close' | 'machine') => {
+      setViewMode(mode);
+      setCamera({ zoom: 1, x: 0, y: 0 });
+    },
+    camera,
+    setCamera,
+    resetCamera: () => setCamera({ zoom: 1, x: 0, y: 0 }),
     playing,
     play,
     pause,

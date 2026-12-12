@@ -89,11 +89,11 @@ export function MainScreen({ sim }: { sim: SimApi }) {
         <View style={styles.leftCol}>
           <View style={styles.leftRail}>
             <Sq name="xz" onPress={() => sim.setViewMode('xz')} active={sim.viewMode === 'xz'} tone="olive" />
-            <Sq name="side" onPress={() => sim.setViewMode('xz')} />
+            <Sq name="side" onPress={() => sim.setViewMode('close')} active={sim.viewMode === 'close'} tone="olive" />
             <Sq name="machine" onPress={() => sim.setViewMode('machine')} active={sim.viewMode === 'machine'} tone="olive" />
             <Sq name="cam" onPress={() => sim.setCodeOpen(!sim.codeOpen)} active={sim.codeOpen} />
-            <Sq name="path" onPress={() => sim.setOverlay('help')} />
-            <Sq name="reset" onPress={sim.reset} />
+            <Sq name="path" onPress={() => sim.setCamera((c) => ({ ...c, zoom: Math.min(5, c.zoom * 1.35) }))} />
+            <Sq name="reset" onPress={sim.resetCamera} />
             <Sq name="axes" onPress={() => sim.setViewMode('xz')} />
             <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
           </View>
