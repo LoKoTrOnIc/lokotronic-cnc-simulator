@@ -16,6 +16,7 @@ export function XzView({ sim, onStats }: { sim: SimApi; onStats?: (s: GfxStats) 
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         const t = e.nativeEvent.touches;
         pinch.current.zoom = camRef.current.zoom;
@@ -26,13 +27,19 @@ export function XzView({ sim, onStats }: { sim: SimApi; onStats?: (s: GfxStats) 
         const t = e.nativeEvent.touches;
         if (t.length >= 2) {
           const dist = Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
-          if (pinch.current.dist > 8) {
-            const zoom = Math.min(5, Math.max(0.55, pinch.current.zoom * (dist / pinch.current.dist)));
-            sim.setCamera((c) => ({ ...c, zoom }));
+          if (pinch.current.dist < 8) {
+            pinch.current.dist = dist;
+            pinch.current.zoom = camRef.current.zoom;
+            return;
           }
-        } else {
-          sim.setCamera((c) => ({ ...c, x: drag.current.x + g.dx, y: drag.current.y + g.dy }));
+          const zoom = Math.min(6, Math.max(0.15, pinch.current.zoom * (dist / pinch.current.dist)));
+          sim.setCamera((c) => ({ ...c, zoom }));
+          return;
         }
+        sim.setCamera((c) => ({ ...c, x: drag.current.x + g.dx, y: drag.current.y + g.dy }));
+      },
+      onPanResponderRelease: () => {
+        pinch.current.dist = 0;
       },
     })
   ).current;

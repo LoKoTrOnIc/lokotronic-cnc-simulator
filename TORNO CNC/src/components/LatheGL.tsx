@@ -324,7 +324,7 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
         trail.visible = n > 1;
       }
 
-      const zoom = Math.max(0.4, sim.camera.zoom);
+      const zoom = Math.max(0.15, sim.camera.zoom);
       const panX = sim.camera.x * 0.12;
       const panY = -sim.camera.y * 0.12;
       const w = gl.drawingBufferWidth;
@@ -333,14 +333,14 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
         persp.aspect = w / h;
         persp.fov = 28;
         const cx = (layout.tailZ + layout.faceZ) / 2;
-        persp.position.set(cx + 10 + panX, 48 + panY, 250 / zoom);
+        persp.position.set(cx + 10 + panX, 48 + panY, 420 / zoom);
         persp.lookAt(cx, 6, 0);
         persp.updateProjectionMatrix();
         camera = persp;
       } else if (close) {
         persp.aspect = w / h;
         persp.fov = 32 / Math.sqrt(zoom);
-        persp.position.set(layout.faceZ + 58 + panX, layout.diameter * 0.4 + panY, 72 / zoom);
+        persp.position.set(layout.faceZ + 70 + panX, layout.diameter * 0.55 + panY, 150 / zoom);
         persp.lookAt(layout.jawFaceZ + layout.stick * 0.35, layout.centerY + 4, 0);
         persp.updateProjectionMatrix();
         camera = persp;
@@ -348,7 +348,7 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
       const aspect = w / h;
         const cx = (layout.tailZ + layout.faceZ) / 2 + panX;
         const cy = layout.centerY + panY;
-        const halfH = Math.max(layout.diameter, 36) * 0.85 / zoom;
+        const halfH = Math.max(layout.diameter, 36) * 1.8 / zoom;
         const halfW = halfH * aspect;
         ortho.left = cx - halfW;
         ortho.right = cx + halfW;
