@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EXAMPLES } from '../engine/examples';
 import { highlightLine, parseProgram } from '../engine/gcode';
 import {
@@ -93,6 +94,18 @@ export function useSimulator() {
   stockRef.current = stock;
   playingRef.current = playing;
 
+  useEffect(() => {
+    AsyncStorage.getItem('lokotronic-lathe-settings')
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Partial<SimSettings>;
+        const next = { ...defaultSettings(), ...saved };
+        setSettingsState(next);
+        if (next.speed) setSpeedMul(next.speed);
+      })
+      .catch(() => {});
+  }, []);
+
   const source = programs[activeProg];
   const blocks = useMemo(() => parseProgram(source), [source]);
   const highlighted = useMemo(
@@ -126,12 +139,18 @@ export function useSimulator() {
     [wp]
   );
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   const compile = useCallback(() => {
-    const { segments, alarm: a } = compileProgram(source, wp);
+    const { segments, alarm: a } = compileProgram(source, wp, {
+      system: settings.gcode,
+      inch: settings.units === 'PULGADAS',
+    });
     segmentsRef.current = segments;
     setAlarm(a);
     return segments;
-  }, [source, wp]);
+  }, [source, wp, settings.gcode, settings.units]);
 
   const play = useCallback(() => {
     compile();
@@ -237,7 +256,7 @@ export function useSimulator() {
           const nextStock = { ...stockRef.current, radii: [...stockRef.current.radii] };
           cutSegment(nextStock, seg);
           stockRef.current = nextStock;
-          setStock(nextStock);
+          if (settingsRef.current.update3d === 'CONTINUO') setStock(nextStock);
           setPos(seg.to);
           setCurrentBlock(seg.blockIndex);
           setModals({ f: seg.feed, s: seg.speed, g: [] });
@@ -259,6 +278,7 @@ export function useSimulator() {
       setSegIndex(i);
       setSegT(localT);
       if (i >= segs.length) {
+        setStock(stockRef.current);
         setPlaying(false);
         return;
       }
@@ -327,6 +347,8 @@ export function useSimulator() {
     setSettings: (next: SimSettings) => {
       setSettingsState(next);
       setSpeedMul(next.speed);
+      segmentsRef.current = [];
+      AsyncStorage.setItem('lokotronic-lathe-settings', JSON.stringify(next)).catch(() => {});
     },
     fastRun,
     codeOpen,

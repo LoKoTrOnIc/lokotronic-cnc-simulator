@@ -179,8 +179,15 @@ function moveDuration(len: number, feed: number, feedPerRev: boolean, rpm: numbe
   return Math.max(0.04, (len / fmmMin) * 60);
 }
 
-export function compileProgram(source: string, wp: Workpiece): { segments: Segment[]; alarm?: string } {
+export function compileProgram(
+  source: string,
+  wp: Workpiece,
+  opt?: { system?: 'A' | 'B' | 'C'; inch?: boolean }
+): { segments: Segment[]; alarm?: string } {
   const blocks = parseProgram(source);
+  const system = opt?.system ?? 'C';
+  let inch = !!opt?.inch;
+  const mm = (v: number) => (inch ? v * 25.4 : v);
   let x = HOME.x;
   let z = HOME.z;
   let abs = true;
@@ -223,10 +230,10 @@ export function compileProgram(source: string, wp: Workpiece): { segments: Segme
     const W = word(block, 'W');
     let nx = x;
     let nz = z;
-    if (X !== undefined) nx = abs ? X : x + X;
-    if (Z !== undefined) nz = abs ? Z : z + Z;
-    if (U !== undefined) nx = x + U;
-    if (W !== undefined) nz = z + W;
+    if (X !== undefined) nx = abs ? mm(X) : x + mm(X);
+    if (Z !== undefined) nz = abs ? mm(Z) : z + mm(Z);
+    if (U !== undefined) nx = x + mm(U);
+    if (W !== undefined) nz = z + mm(W);
     return { nx, nz, has: X !== undefined || Z !== undefined || U !== undefined || W !== undefined };
   };
 
@@ -234,12 +241,22 @@ export function compileProgram(source: string, wp: Workpiece): { segments: Segme
     const block = blocks[i];
     const gs = wordsG(block);
     const ms = wordsM(block);
-    if (word(block, 'F') !== undefined) f = word(block, 'F')!;
+    if (gs.includes(20)) inch = true;
+    if (gs.includes(21)) inch = false;
+    if (word(block, 'F') !== undefined) f = mm(word(block, 'F')!);
     if (word(block, 'S') !== undefined) s = word(block, 'S')!;
-    if (gs.includes(90)) abs = true;
-    if (gs.includes(91)) abs = false;
-    if (gs.includes(94)) feedPerRev = false;
-    if (gs.includes(95) || gs.includes(99)) feedPerRev = true;
+    if (system === 'A') {
+      abs = true;
+      if (gs.includes(98)) feedPerRev = false;
+      if (gs.includes(99)) feedPerRev = true;
+    } else {
+      if (gs.includes(90)) abs = true;
+      if (gs.includes(91)) abs = false;
+      if (gs.includes(94)) feedPerRev = false;
+      if (gs.includes(95)) feedPerRev = true;
+      if (system === 'C' && gs.includes(98)) feedPerRev = false;
+      if (system === 'C' && gs.includes(99)) feedPerRev = true;
+    }
     if (gs.includes(96)) css = true;
     if (gs.includes(97)) css = false;
     if (ms.includes(3)) spindle = 1;
@@ -287,9 +304,10 @@ export function compileProgram(source: string, wp: Workpiece): { segments: Segme
       if (r.has) {
         const from = { x, z };
         const to = { x: r.nx, z: r.nz };
-        const R = word(block, 'R');
-        const I = word(block, 'I') ?? 0;
-        const K = word(block, 'K') ?? 0;
+        const Rword = word(block, 'R');
+        const R = Rword === undefined ? undefined : mm(Rword);
+        const I = mm(word(block, 'I') ?? 0);
+        const K = mm(word(block, 'K') ?? 0);
         let cx: number;
         let cz: number;
         let rad: number;

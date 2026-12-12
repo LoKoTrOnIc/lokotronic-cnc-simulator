@@ -4,6 +4,7 @@ import { colors } from '../theme';
 import type { SimApi } from '../state/useSimulator';
 import { XzView } from './XzView';
 import type { GfxStats } from './LatheGL';
+import { settingLabel, ui } from '../i18n';
 import { Glyph } from './Icons';
 import {
   CalcPanel,
@@ -61,6 +62,10 @@ function clock(t: number) {
 
 export function MainScreen({ sim }: { sim: SimApi }) {
   const { machine } = sim;
+  const t = ui(sim.settings.language);
+  const inch = sim.settings.units === 'PULGADAS';
+  const unit = inch ? 'in' : 'mm';
+  const shown = (n: number) => (inch ? n / 25.4 : n);
   const [gfx, setGfx] = useState<GfxStats>({ fps: 0, poly: 0, vram: 0, img: 0, spt: 0 });
   const { width } = useWindowDimensions();
   const codeWidth = Math.max(250, Math.min(430, Math.round(width * 0.3)));
@@ -109,14 +114,14 @@ export function MainScreen({ sim }: { sim: SimApi }) {
           </View>
           <View style={styles.hud}>
             <Text style={styles.file} numberOfLines={1}>{sim.fileName}</Text>
-            <Text style={styles.f}>F = {fmt(machine.f)} [mm/rev]</Text>
+            <Text style={styles.f}>F = {fmt(shown(machine.f))} [{unit}/rev]</Text>
             <Text style={styles.s}>S = {fmt(machine.s)} [rpm]</Text>
-            <Text style={styles.abs}>ABSOLUTE :</Text>
-            <Text style={styles.x}>X = {fmt(machine.x)} [mm]</Text>
-            <Text style={styles.z}>Z = {fmt(machine.z)} [mm]</Text>
+            <Text style={styles.abs}>{t.absolute}</Text>
+            <Text style={styles.x}>X = {fmt(shown(machine.x))} [{unit}]</Text>
+            <Text style={styles.z}>Z = {fmt(shown(machine.z))} [{unit}]</Text>
             <Text style={styles.modals}>G28 | G00 | G97</Text>
-            <Text style={styles.modals}>G99 | G21 | G40 | G80</Text>
-            <Text style={styles.modals}>G54 | G18 | T0101</Text>
+            <Text style={styles.modals}>{inch ? 'G20' : 'G21'} | x{sim.settings.speed} | {settingLabel(sim.settings.language, 'quality', sim.settings.quality)}</Text>
+            <Text style={styles.modals}>{t.system} {sim.settings.gcode} | G54 | T0101</Text>
             {machine.alarm ? <Text style={styles.alarm}>{machine.alarm}</Text> : null}
             {sim.debug ? <Text style={styles.debug}>bloque {machine.blockIndex}</Text> : null}
           </View>

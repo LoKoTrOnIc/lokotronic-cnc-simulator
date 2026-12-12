@@ -13,6 +13,7 @@ import { Glyph } from './Icons';
 import { EXAMPLES, EXAMPLE_FOLDERS } from '../engine/examples';
 import { colors } from '../theme';
 import type { SimApi, SimSettings } from '../state/useSimulator';
+import { settingLabel, ui } from '../i18n';
 import type { ToolDef, Workpiece } from '../engine/latheSim';
 
 function Shell({
@@ -421,20 +422,21 @@ export function SettingsPanel({ sim }: { sim: SimApi }) {
   const [s, setS] = useState<SimSettings>(sim.settings);
   const patch = (p: Partial<SimSettings>) => setS({ ...s, ...p });
   const speeds = [1, 2, 4, 8] as const;
+  const t = ui(s.language);
   return (
     <View style={styles.overlay}>
       <View style={styles.setCard}>
         <View style={styles.setCols}>
           <View style={styles.setCol}>
-            <SettingOpt label="IDIOMA:" value={s.language} onPrev={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, -1) })} onNext={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, 1) })} />
-            <SettingOpt label="SISTEMA DE MEDIDAS:" value={s.units} onPrev={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, -1) })} onNext={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, 1) })} />
-            <SettingOpt label="VELOCIDAD:" value={`x${s.speed}`} onPrev={() => patch({ speed: cycleOpt(speeds, s.speed, -1) })} onNext={() => patch({ speed: cycleOpt(speeds, s.speed, 1) })} />
-            <SettingOpt label="SISTEMA DE CÓDIGO:" value={s.gcode} onPrev={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, -1) })} onNext={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, 1) })} />
+            <SettingOpt label={t.language} value={s.language} onPrev={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, -1) })} onNext={() => patch({ language: cycleOpt(['ESPAÑOL', 'ENGLISH'] as const, s.language, 1) })} />
+            <SettingOpt label={t.units} value={settingLabel(s.language, 'units', s.units)} onPrev={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, -1) })} onNext={() => patch({ units: cycleOpt(['MÉTRICO', 'PULGADAS'] as const, s.units, 1) })} />
+            <SettingOpt label={t.speed} value={`x${s.speed}`} onPrev={() => patch({ speed: cycleOpt(speeds, s.speed, -1) })} onNext={() => patch({ speed: cycleOpt(speeds, s.speed, 1) })} />
+            <SettingOpt label={t.gcode} value={s.gcode} onPrev={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, -1) })} onNext={() => patch({ gcode: cycleOpt(['A', 'B', 'C'] as const, s.gcode, 1) })} />
           </View>
           <View style={styles.setCol}>
-            <SettingOpt label="SIMULACIÓN EN MODO DEBUG:" value={s.debugMode} onPrev={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, -1) })} onNext={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, 1) })} />
-            <SettingOpt label="ACTUALIZACIÓN 3D:" value={s.update3d} onPrev={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, -1) })} onNext={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, 1) })} />
-            <SettingOpt label="CALIDAD DEL MODELO:" value={s.quality} onPrev={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, -1) })} onNext={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, 1) })} />
+            <SettingOpt label={t.debugMode} value={settingLabel(s.language, 'debugMode', s.debugMode)} onPrev={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, -1) })} onNext={() => patch({ debugMode: cycleOpt(['MODELO COMPLETO', 'SOLO TRAYECTORIA'] as const, s.debugMode, 1) })} />
+            <SettingOpt label={t.update3d} value={settingLabel(s.language, 'update3d', s.update3d)} onPrev={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, -1) })} onNext={() => patch({ update3d: cycleOpt(['CONTINUO', 'AL FINAL'] as const, s.update3d, 1) })} />
+            <SettingOpt label={t.quality} value={settingLabel(s.language, 'quality', s.quality)} onPrev={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, -1) })} onNext={() => patch({ quality: cycleOpt(['BAJA', 'MEDIA', 'ALTA'] as const, s.quality, 1) })} />
             <Pressable
               style={styles.setOk}
               onPress={() => {

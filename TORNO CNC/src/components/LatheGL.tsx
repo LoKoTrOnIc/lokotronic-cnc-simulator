@@ -166,7 +166,9 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
       }
       const step = sim.stock.step;
       const radii = sim.stock.radii;
-      const stride = Math.max(1, Math.ceil(radii.length / 140));
+      const cap = sim.settings.quality === 'BAJA' ? 48 : sim.settings.quality === 'ALTA' ? 180 : 100;
+      const stride = Math.max(1, Math.ceil(radii.length / cap));
+      const sides = sim.settings.quality === 'BAJA' ? 12 : sim.settings.quality === 'ALTA' ? 48 : 24;
       const pts: THREE.Vector2[] = [];
       for (let i = 0; i < radii.length; i += stride) {
         pts.push(new THREE.Vector2(Math.max(0.35, radii[i]), layout.faceZ - i * step));
@@ -174,7 +176,6 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
       const lastI = radii.length - 1;
       pts.push(new THREE.Vector2(Math.max(0.35, radii[lastI]), layout.faceZ - lastI * step));
       pts.sort((a, b) => a.y - b.y);
-      const sides = sim.settings.quality === 'BAJA' ? 16 : sim.settings.quality === 'ALTA' ? 48 : 28;
       const geo = new THREE.LatheGeometry(pts, sides);
       geo.rotateZ(-Math.PI / 2);
       geo.computeVertexNormals();
@@ -293,10 +294,13 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
 
       const close = sim.viewMode === 'close';
       const full = sim.viewMode === 'machine';
+      const pathOnly = sim.settings.debugMode === 'SOLO TRAYECTORIA';
       stockMat.color.set(close || full ? 0x7a45c4 : 0x2ec4cc);
-      extras.visible = close || full;
+      if (stockMesh) stockMesh.visible = !pathOnly;
+      if (chuck) chuck.visible = !pathOnly;
+      extras.visible = (close || full) && !pathOnly;
       machine.visible = full;
-      bed.visible = close;
+      bed.visible = close && !pathOnly;
       grid.visible = !full;
 
       if (hoseCurve) {
