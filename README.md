@@ -1,30 +1,26 @@
 # Lokotronic CNC Simulator
 
-Dos simuladores en el mismo repositorio:
+Un solo proyecto, dos simuladores separados:
 
 | Carpeta | Máquina | Estado |
 | --- | --- | --- |
-| `torno/` | Torno CNC, 2 ejes (X/Z) | En desarrollo. Se prueba con Expo Go. |
-| `centro/` | Centro de mecanizado CNC | Pendiente. Se empieza cuando el torno esté usable. |
+| `TORNO CNC/` | Torno, 2 ejes (X/Z) | En desarrollo. Se prueba con Expo Go. |
+| `FRESADORA CNC/` | Fresadora / centro de mecanizado | Reservada. Se empieza cuando el torno esté usable. |
 
 ## Probar el torno en el celular
 
-1. Instala Expo Go en el teléfono. Teléfono y PC en la misma Wi-Fi.
-2. En PowerShell, entra a `torno/` y ejecuta:
+1. Instala Expo Go. El teléfono y la PC deben estar en la misma Wi-Fi.
+2. Entra a `TORNO CNC` y ejecuta:
 
    ```powershell
    npm install
    npx expo start --lan
    ```
 
-   También puedes usar `start-expo-go.bat` en la raíz.
+   O usa `start-expo-go.bat` en esta carpeta principal.
 
 3. Abre en Expo Go la dirección que muestra la terminal.
 
-Node portable de este equipo: `C:\Users\joaoh\AppData\Local\nodejs-portable\node-v22.23.5-win-x64`.
+## Qué hay ahora
 
-## Qué hay ahora en el torno
-
-Vista de cabina, menú radial, editor de código G, ejemplos, pieza, herramientas, calculadora y desbaste 2D. Las capturas de referencia están en `torno/referencias/capturas`.
-
-El motor cubre un subconjunto didáctico (G00, G01, G02, G03, G28, G73 simplificado). Aún no es un APK independiente.
+El torno tiene la cabina, el menú, el editor de código G, ejemplos, pieza, herramientas y el desbaste 2D. Las capturas de referencia están en `TORNO CNC/referencias/capturas`.
