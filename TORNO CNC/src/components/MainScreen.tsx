@@ -85,22 +85,20 @@ export function MainScreen({ sim }: { sim: SimApi }) {
         <Sq name="speaker" onPress={() => sim.setSound(!sim.sound)} led={sim.sound ? 'on' : 'off'} />
       </View>
 
-      <View style={styles.body}>
-        <View style={styles.leftRail}>
-          <Sq name="xz" onPress={() => sim.setViewMode('xz')} active={sim.viewMode === 'xz'} tone="olive" />
-          <Sq name="side" onPress={() => sim.setViewMode('xz')} active={false} />
-          <Sq name="machine" onPress={() => sim.setViewMode('machine')} active={sim.viewMode === 'machine'} />
-          <Sq name="cam" onPress={() => sim.setCodeOpen(!sim.codeOpen)} active={sim.codeOpen} />
-          <Sq name="path" onPress={() => sim.setOverlay('help')} />
-          <Sq name="reset" onPress={sim.reset} />
-          <Sq name="axes" onPress={() => sim.setViewMode('xz')} />
-          <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
-        </View>
-
-        <View style={styles.stage}>
-          <XzView sim={sim} />
-          <View style={styles.hud} pointerEvents="none">
-            <Text style={styles.file}>{sim.fileName}</Text>
+        <View style={styles.body}>
+        <View style={styles.leftCol}>
+          <View style={styles.leftRail}>
+            <Sq name="xz" onPress={() => sim.setViewMode('xz')} active={sim.viewMode === 'xz'} tone="olive" />
+            <Sq name="side" onPress={() => sim.setViewMode('xz')} />
+            <Sq name="machine" onPress={() => sim.setViewMode('machine')} active={sim.viewMode === 'machine'} tone="olive" />
+            <Sq name="cam" onPress={() => sim.setCodeOpen(!sim.codeOpen)} active={sim.codeOpen} />
+            <Sq name="path" onPress={() => sim.setOverlay('help')} />
+            <Sq name="reset" onPress={sim.reset} />
+            <Sq name="axes" onPress={() => sim.setViewMode('xz')} />
+            <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
+          </View>
+          <View style={styles.hud}>
+            <Text style={styles.file} numberOfLines={1}>{sim.fileName}</Text>
             <Text style={styles.f}>F = {fmt(machine.f)} [mm/rev]</Text>
             <Text style={styles.s}>S = {fmt(machine.s)} [rpm]</Text>
             <Text style={styles.abs}>ABSOLUTE :</Text>
@@ -112,6 +110,10 @@ export function MainScreen({ sim }: { sim: SimApi }) {
             {machine.alarm ? <Text style={styles.alarm}>{machine.alarm}</Text> : null}
             {sim.debug ? <Text style={styles.debug}>bloque {machine.blockIndex}</Text> : null}
           </View>
+        </View>
+
+        <View style={styles.stage}>
+          <XzView sim={sim} />
         </View>
 
         {sim.codeOpen ? (
@@ -186,47 +188,46 @@ export function MainScreen({ sim }: { sim: SimApi }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#121820' },
   topBar: {
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 6,
-    paddingVertical: 4,
-    gap: 5,
-    backgroundColor: '#121820',
+    gap: 4,
+    backgroundColor: '#141b24',
   },
-  clockBox: { marginLeft: 4 },
+  clockBox: { marginLeft: 6, width: 148 },
   timer: {
-    color: '#f2f6fa',
-    fontSize: 26,
-    fontWeight: '500',
+    color: '#f4f7fb',
+    fontSize: 22,
+    fontWeight: '600',
     fontFamily: 'monospace',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
-  body: { flex: 1, flexDirection: 'row' },
+  body: { flex: 1, flexDirection: 'row', paddingBottom: 6, paddingRight: 6 },
+  leftCol: { width: 196, flexDirection: 'row' },
   leftRail: {
-    width: 48,
+    width: 44,
     paddingTop: 2,
-    gap: 6,
+    gap: 4,
     alignItems: 'center',
   },
-  stage: { flex: 1, backgroundColor: '#161d27' },
-  hud: { position: 'absolute', left: 8, top: 6 },
-  file: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13, marginBottom: 2 },
-  f: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13 },
-  s: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13 },
-  abs: { color: '#3d7dff', marginTop: 8, fontFamily: 'monospace', fontSize: 13, fontWeight: '700' },
-  x: { color: '#49b7ff', fontSize: 16, fontFamily: 'monospace', fontWeight: '700' },
-  z: { color: '#49b7ff', fontSize: 16, fontFamily: 'monospace', fontWeight: '700' },
-  modals: { color: '#c5d0da', marginTop: 1, fontFamily: 'monospace', fontSize: 12 },
+  stage: { flex: 1, backgroundColor: '#161d27', borderRadius: 2 },
+  hud: { flex: 1, paddingTop: 2, paddingRight: 4 },
+  file: { color: '#62f08a', fontFamily: 'monospace', fontSize: 12, lineHeight: 16 },
+  f: { color: '#62f08a', fontFamily: 'monospace', fontSize: 12, lineHeight: 16 },
+  s: { color: '#62f08a', fontFamily: 'monospace', fontSize: 12, lineHeight: 16 },
+  abs: { color: '#3d7dff', marginTop: 6, fontFamily: 'monospace', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  x: { color: '#3ec0ff', fontSize: 14, lineHeight: 18, fontFamily: 'monospace', fontWeight: '700' },
+  z: { color: '#3ec0ff', fontSize: 14, lineHeight: 18, fontFamily: 'monospace', fontWeight: '700' },
+  modals: { color: '#d5dde4', marginTop: 2, fontFamily: 'monospace', fontSize: 11, lineHeight: 15 },
   alarm: { color: colors.red, marginTop: 8, fontWeight: '700' },
   debug: { color: colors.yellow, marginTop: 6, fontFamily: 'monospace', fontSize: 11 },
   code: {
-    backgroundColor: '#1c222b',
-    borderLeftWidth: 1,
-    borderColor: '#3a4654',
+    backgroundColor: '#1b2129',
     borderWidth: 1,
+    borderColor: '#7d8b98',
     borderRadius: 2,
-    margin: 4,
-    marginLeft: 0,
+    marginLeft: 6,
   },
   tabs: { flexDirection: 'row', backgroundColor: '#252c36', borderBottomWidth: 1, borderColor: '#3d4a58' },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 7 },
@@ -247,14 +248,14 @@ const styles = StyleSheet.create({
     borderColor: '#3a4654',
   },
   sq: {
-    width: 40,
-    height: 36,
-    backgroundColor: '#1c3142',
-    borderRadius: 3,
+    width: 36,
+    height: 32,
+    backgroundColor: '#1a3346',
+    borderRadius: 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#5d7586',
+    borderColor: '#6d8798',
   },
   sqWide: { width: 62 },
   sqOn: { backgroundColor: '#24586e', borderColor: '#8fd0e4' },

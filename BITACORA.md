@@ -11,3 +11,4 @@
 - El repositorio GitHub es https://github.com/LoKoTrOnIc/lokotronic-cnc-simulator/
 - Dos carpetas dentro del proyecto: `TORNO CNC` (se desarrolla ahora) y `FRESADORA CNC` (reservada).
 - Las capturas de referencia del torno quedaron en `TORNO CNC/referencias/capturas`.
+- Cabina del torno reordenada como en las fotos: columna de iconos, lecturas X/Z al lado, vista al centro y programa en un panel con marco a la derecha.
