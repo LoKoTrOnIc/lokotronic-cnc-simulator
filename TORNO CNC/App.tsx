@@ -13,7 +13,7 @@ function Splash({ onDone }: { onDone: () => void }) {
   }, [onDone]);
   return (
     <Pressable style={styles.splash} onPress={onDone}>
-      <Image source={require('./assets/lathe-splash.jpg')} style={styles.splashImg} resizeMode="cover" />
+      <Image source={require('./assets/lathe-splash.jpg')} style={styles.splashImg} resizeMode="contain" />
     </Pressable>
   );
 }
@@ -36,6 +36,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  splash: { flex: 1, backgroundColor: '#000' },
+  splash: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
   splashImg: { width: '100%', height: '100%' },
 });
