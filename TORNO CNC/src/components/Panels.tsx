@@ -8,7 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Glyph } from './Icons';
 import { EXAMPLES, EXAMPLE_FOLDERS } from '../engine/examples';
 import { colors } from '../theme';
@@ -130,70 +130,154 @@ export function WorkpiecePanel({ sim }: { sim: SimApi }) {
   );
 }
 
+const TOOL_TYPES: ToolDef['type'][] = ['external', 'internal', 'na'];
+const PROCESSES: ToolDef['process'][] = ['turning', 'facing', 'grooving', 'threading'];
+const INSERTS = ['C 80°', 'D 55°', 'V 35°', 'S 90°'];
+const ANGLES = [50, 75, 75.5, 95];
+
+function cycle<T>(list: T[], current: T, dir: 1 | -1): T {
+  const i = Math.max(0, list.indexOf(current));
+  return list[(i + dir + list.length) % list.length];
+}
+
+function ChoiceRow({ label, value, onPrev, onNext }: { label: string; value: string; onPrev: () => void; onNext: () => void }) {
+  return (
+    <View style={styles.toolField}>
+      <Text style={styles.toolLabel}>{label}</Text>
+      <View style={styles.toolLine}>
+        <View style={styles.toolInput}>
+          <Text style={styles.toolVal} numberOfLines={1}>{value}</Text>
+        </View>
+        <Pressable style={styles.toolBtn} onPress={onPrev}><Text style={styles.toolBtnTxt}>‹</Text></Pressable>
+        <Pressable style={styles.toolBtn} onPress={onNext}><Text style={styles.toolBtnTxt}>›</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+function NumRow({ label, value, digits, step, onChange }: { label: string; value: number; digits: number; step: number; onChange: (n: number) => void }) {
+  return (
+    <View style={styles.toolField}>
+      <Text style={styles.toolLabel}>{label}</Text>
+      <View style={styles.toolLine}>
+        <View style={styles.toolInput}>
+          <Text style={styles.toolVal}>{value.toFixed(digits)}</Text>
+        </View>
+        <Pressable style={styles.toolBtn} onPress={() => onChange(Math.max(0, +(value - step).toFixed(digits)))}><Text style={styles.toolBtnTxt}>−</Text></Pressable>
+        <Pressable style={styles.toolBtn} onPress={() => onChange(+(value + step).toFixed(digits))}><Text style={styles.toolBtnTxt}>+</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+function ToolSketch({ tool }: { tool: ToolDef }) {
+  const noseDeg = tool.insert.startsWith('D') ? 55 : tool.insert.startsWith('V') ? 35 : tool.insert.startsWith('S') ? 90 : 80;
+  const d = 12 + Math.min(22, Math.max(0, tool.inscribed)) * 1.15;
+  const rot = (((tool.angle || 50) - 50) * Math.PI) / 180;
+  const included = (noseDeg * Math.PI) / 180;
+  const hw = Math.sin(included / 2) * d;
+  const hh = Math.cos(included / 2) * d;
+  const tipX = 168;
+  const tipY = 96;
+  const raw: [number, number][] = [[0, hh * 0.9], [-hw, 0], [0, -hh], [hw, 0]];
+  const poly = raw
+    .map(([x, y], i) => {
+      const xr = x * Math.cos(rot) - y * Math.sin(rot);
+      const yr = x * Math.sin(rot) + y * Math.cos(rot);
+      return `${i === 0 ? 'M' : 'L'} ${tipX + xr} ${tipY + yr}`;
+    })
+    .join(' ');
+  const holderH = 34 + Math.min(80, Math.max(0, tool.lx)) * 0.55;
+  const holderW = 14 + Math.min(36, Math.max(0, tool.lz)) * 0.28;
+  const nose = Math.max(1.4, Math.min(9, tool.noseR * 7));
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 320 150">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <Line key={`h${i}`} x1="8" y1={12 + i * 18} x2="312" y2={12 + i * 18} stroke="#243140" strokeWidth="0.6" />
+      ))}
+      {Array.from({ length: 16 }).map((_, i) => (
+        <Line key={`v${i}`} x1={12 + i * 20} y1="8" x2={12 + i * 20} y2="142" stroke="#243140" strokeWidth="0.6" />
+      ))}
+      <Rect x={tipX - holderW / 2} y={tipY - holderH} width={holderW} height={holderH - 6} fill="#1c8a42" stroke="#c8ffd8" strokeWidth="1.2" />
+      <Path d={`${poly} Z`} fill="none" stroke="#e6c84a" strokeWidth="1.8" />
+      <Circle cx={tipX} cy={tipY} r={nose} fill="none" stroke="#e6c84a" strokeWidth="1.4" />
+      <SvgText x="12" y="22" fill="#d5e8f5" fontSize="9">{`LZ ${tool.lz.toFixed(1)}   LX ${tool.lx.toFixed(1)}`}</SvgText>
+      <SvgText x="12" y="34" fill="#d5e8f5" fontSize="9">{`D ${tool.inscribed.toFixed(2)}   r ${tool.noseR.toFixed(2)}`}</SvgText>
+      <SvgText x="236" y="132" fill="#e6c84a" fontSize="11">D</SvgText>
+    </Svg>
+  );
+}
+
 export function ToolsPanel({ sim }: { sim: SimApi }) {
   const [idx, setIdx] = useState(0);
   const [tab, setTab] = useState<'geo' | 'corr'>('geo');
   const t = sim.tools[idx];
   const setT = (patch: Partial<ToolDef>) => {
-    const next = sim.tools.map((x, i) => (i === idx ? { ...x, ...patch } : x));
-    sim.setTools(next);
+    sim.setTools(sim.tools.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
   };
+  const typeLabel = t.type === 'external' ? 'EXTERNA' : t.type === 'internal' ? 'INTERNA' : 'N/A';
+  const processLabel = { turning: 'CILINDRADO', facing: 'REFRENTADO', grooving: 'RANURADO', threading: 'ROSCADO' }[t.process];
   return (
-    <Shell
-      title="PARÁMETROS DE HERRAMIENTA"
-      extra={
-        <Pressable style={styles.titleBox} onPress={() => setTab(tab === 'geo' ? 'corr' : 'geo')}>
-          <Text style={styles.title}>{tab === 'geo' ? 'GEOMETRÍA' : 'TABLA CORRECTORES'}</Text>
-        </Pressable>
-      }
-      onEsc={() => sim.setOverlay(null)}
-    >
-      {tab === 'corr' ? (
-        <ScrollView>
-          <View style={styles.tableHead}>
-            {['No', 'LZ', 'LX', 'R', 'ÁNG', 'ORI'].map((h) => (
-              <Text key={h} style={styles.th}>
-                {h}
-              </Text>
-            ))}
-          </View>
-          {sim.tools.map((tool) => (
-            <Pressable key={tool.position} onPress={() => setIdx(tool.position - 1)} style={styles.tr}>
-              <Text style={styles.td}>{tool.position}</Text>
-              <Text style={styles.td}>{tool.lz.toFixed(1)}</Text>
-              <Text style={styles.td}>{tool.lx.toFixed(1)}</Text>
-              <Text style={styles.td}>{tool.r.toFixed(1)}</Text>
-              <Text style={styles.td}>{tool.angle.toFixed(1)}</Text>
-              <Text style={styles.td}>{tool.orient}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : (
-        <View style={styles.split}>
-          <ScrollView style={{ flex: 1, padding: 12 }}>
-            <Stepper label="POSICIÓN" value={idx + 1} onChange={(n) => setIdx(Math.min(11, Math.max(0, n - 1)))} step={1} digits={0} />
-            <Text style={styles.label}>TIPO</Text>
-            <Pressable
-              style={styles.input}
-              onPress={() => setT({ type: t.type === 'external' ? 'internal' : t.type === 'internal' ? 'na' : 'external' })}
-            >
-              <Text style={styles.val}>
-                {t.type === 'external' ? 'EXTERNA' : t.type === 'internal' ? 'INTERNA' : 'N/A'}
-              </Text>
-            </Pressable>
-            <Stepper label="D INSCRITO [mm]" value={t.inscribed} onChange={(n) => setT({ inscribed: n })} step={0.5} />
-            <Stepper label="RADIO DE PUNTA [mm]" value={t.noseR} onChange={(n) => setT({ noseR: n, r: n })} step={0.1} digits={2} />
-            <Stepper label="LZ [mm]" value={t.lz} onChange={(n) => setT({ lz: n })} step={0.5} />
-            <Stepper label="LX [mm]" value={t.lx} onChange={(n) => setT({ lx: n })} step={0.5} />
-          </ScrollView>
-          <View style={styles.preview}>
-            <Text style={styles.muted}>INSERT: {t.insert}</Text>
-            <Text style={styles.muted}>LZ={t.lz}  LX={t.lx}</Text>
-            <Text style={styles.muted}>r={t.noseR}  D={t.inscribed}</Text>
-          </View>
+    <View style={styles.overlay}>
+      <View style={styles.modal}>
+        <View style={styles.bar}>
+          <Pressable onPress={() => sim.setOverlay(null)} style={styles.esc}>
+            <Text style={styles.escTxt}>ESC</Text>
+          </Pressable>
+          <Pressable style={[styles.titleBox, tab === 'geo' && styles.titleOn]} onPress={() => setTab('geo')}>
+            <Text style={styles.title}>PARÁMETROS DE HERRAMIENTA</Text>
+          </Pressable>
+          <Pressable style={[styles.titleBox, tab === 'corr' && styles.titleOn]} onPress={() => setTab('corr')}>
+            <Text style={styles.title}>TABLA DE CORRECTORES</Text>
+          </Pressable>
         </View>
-      )}
-    </Shell>
+        {tab === 'corr' ? (
+          <ScrollView>
+            <View style={styles.tableHead}>
+              {['CORR. No', 'LZ [mm]', 'LX [mm]', 'R [mm]', 'ÁNGULO [°]', 'ORIENT.'].map((h) => (
+                <Text key={h} style={styles.th}>{h}</Text>
+              ))}
+            </View>
+            {sim.tools.map((tool, i) => (
+              <Pressable key={tool.position} onPress={() => { setIdx(i); setTab('geo'); }} style={[styles.tr, i === idx && styles.itemOn]}>
+                <Text style={styles.td}>{tool.position}</Text>
+                <Text style={styles.td}>{tool.lz.toFixed(1)}</Text>
+                <Text style={styles.td}>{tool.lx.toFixed(1)}</Text>
+                <Text style={styles.td}>{tool.r.toFixed(1)}</Text>
+                <Text style={styles.td}>{tool.angle.toFixed(1)}</Text>
+                <Text style={styles.td}>{tool.orient}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.toolFrame}>
+            <View style={styles.toolForm}>
+              <ChoiceRow label="POSICIÓN" value={String(idx + 1)} onPrev={() => setIdx((idx + 11) % 12)} onNext={() => setIdx((idx + 1) % 12)} />
+              <ChoiceRow label="TIPO" value={typeLabel} onPrev={() => setT({ type: cycle(TOOL_TYPES, t.type, -1) })} onNext={() => setT({ type: cycle(TOOL_TYPES, t.type, 1) })} />
+              <ChoiceRow label="TRABAJO" value={processLabel} onPrev={() => setT({ process: cycle(PROCESSES, t.process, -1) })} onNext={() => setT({ process: cycle(PROCESSES, t.process, 1) })} />
+              <ChoiceRow label="INSERTO" value={t.insert} onPrev={() => setT({ insert: cycle(INSERTS, t.insert, -1) })} onNext={() => setT({ insert: cycle(INSERTS, t.insert, 1) })} />
+              <NumRow label="D INSCRITO [mm]" value={t.inscribed} digits={2} step={0.5} onChange={(n) => setT({ inscribed: n })} />
+              <NumRow label="RADIO [mm]" value={t.noseR} digits={2} step={0.1} onChange={(n) => setT({ noseR: n, r: n })} />
+              <NumRow label="LZ [mm]" value={t.lz} digits={1} step={0.5} onChange={(n) => setT({ lz: n })} />
+              <NumRow label="LX [mm]" value={t.lx} digits={1} step={0.5} onChange={(n) => setT({ lx: n })} />
+            </View>
+            <View style={styles.toolDraw}>
+              <View style={styles.toolCanvas}>
+                <ToolSketch tool={t} />
+              </View>
+              <View style={styles.toolFoot}>
+                <Text style={styles.toolFootTxt} numberOfLines={1}>INSERTO {t.insert}</Text>
+                {ANGLES.map((a) => (
+                  <Pressable key={a} onPress={() => setT({ angle: a })} style={[styles.angleBtn, t.angle === a && styles.angleOn]}>
+                    <Text style={styles.angleTxt}>{a === 75.5 ? "75'" : `${a}°`}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -287,14 +371,14 @@ export function HelpPanel({ onEsc }: { onEsc: () => void }) {
   ];
   return (
     <Shell title="GUÍA RÁPIDA" onEsc={onEsc}>
-      <View style={styles.split}>
-        <ScrollView style={{ width: 160 }}>
+      <View style={styles.helpRow}>
+        <View style={styles.helpNav}>
           {tabs.map((t, i) => (
             <Pressable key={t} onPress={() => setTab(i)} style={[styles.sideBtn, tab === i && styles.sideOn]}>
               <Text style={styles.sideTxt}>{t}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
         <ScrollView style={{ flex: 1, padding: 14 }}>
           <Text style={styles.help}>{body[tab]}</Text>
         </ScrollView>
@@ -404,6 +488,12 @@ const styles = StyleSheet.create({
   escAbs: { position: 'absolute', top: 16, left: 16, backgroundColor: '#16324a', padding: 10, borderRadius: 4 },
   escTxt: { color: colors.headerText, fontWeight: '700' },
   titleBox: { flex: 1, backgroundColor: colors.header, paddingVertical: 8, borderRadius: 4, alignItems: 'center' },
+  titleOn: { backgroundColor: '#2f7ea8' },
+  dim: { color: '#d5e8f5', fontFamily: 'monospace', fontSize: 12, marginBottom: 4 },
+  angleRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  angleBtn: { backgroundColor: '#14524c', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 4 },
+  angleOn: { backgroundColor: '#1e8a4a' },
+  angleTxt: { color: '#f4fff8', fontWeight: '700', fontSize: 12 },
   title: { color: colors.headerText, fontWeight: '700', letterSpacing: 1 },
   split: { flex: 1, flexDirection: 'row' },
   field: { marginBottom: 8 },
@@ -436,9 +526,24 @@ const styles = StyleSheet.create({
   item: { padding: 10, borderBottomWidth: 1, borderColor: '#223' },
   itemOn: { backgroundColor: '#1a3348' },
   itemTxt: { color: colors.text, fontFamily: 'monospace' },
-  sideBtn: { padding: 12, margin: 6, backgroundColor: '#14504c', borderRadius: 4 },
+  helpRow: { flex: 1, flexDirection: 'row' },
+  helpNav: { alignItems: 'flex-start', padding: 8, borderRightWidth: 1, borderRightColor: '#2a3a48' },
+  sideBtn: { alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 12, marginBottom: 6, backgroundColor: '#14504c', borderRadius: 3 },
   sideOn: { backgroundColor: '#1e8a84' },
   sideTxt: { color: '#e8ffff', fontWeight: '700', fontSize: 12 },
+  toolFrame: { flex: 1, flexDirection: 'row', margin: 6, borderWidth: 1, borderColor: '#6d7c8a' },
+  toolForm: { width: 232, paddingHorizontal: 8, paddingVertical: 6, borderRightWidth: 1, borderRightColor: '#3a4654' },
+  toolField: { marginBottom: 5 },
+  toolLabel: { color: '#8aa0b5', fontSize: 10, marginBottom: 2 },
+  toolLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  toolInput: { flex: 1, height: 26, justifyContent: 'center', backgroundColor: '#0a0f14', borderWidth: 1, borderColor: '#3a4a5c', paddingHorizontal: 6 },
+  toolVal: { color: '#2ad4d4', fontFamily: 'monospace', fontSize: 12 },
+  toolBtn: { width: 26, height: 26, backgroundColor: '#14524c', alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  toolBtnTxt: { color: '#e8ffff', fontSize: 16, fontWeight: '700' },
+  toolDraw: { flex: 1, padding: 6 },
+  toolCanvas: { flex: 1, borderWidth: 1, borderColor: '#3a4654', backgroundColor: '#101820' },
+  toolFoot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  toolFootTxt: { color: '#d5e8f5', fontSize: 11, marginRight: 4 },
   help: { color: colors.text, lineHeight: 22, fontSize: 14 },
   wheel: { alignItems: 'center', justifyContent: 'center' },
   wedge: {
