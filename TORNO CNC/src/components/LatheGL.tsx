@@ -25,9 +25,8 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
     const glAny = gl as ExpoWebGLRenderingContext & {
       getContextAttributes?: () => { alpha: boolean };
     };
-    if (!glAny.getContextAttributes) {
-      glAny.getContextAttributes = () => ({ alpha: false });
-    }
+    const readAttrs = glAny.getContextAttributes?.bind(glAny);
+    glAny.getContextAttributes = () => readAttrs?.() ?? { alpha: false, antialias: false, depth: true, stencil: false };
 
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
@@ -44,7 +43,7 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
     const renderer = new THREE.WebGLRenderer({
       canvas: canvas as unknown as HTMLCanvasElement,
       context: gl as unknown as WebGLRenderingContext,
-      antialias: true,
+      antialias: false,
       alpha: false,
     });
     renderer.setPixelRatio(1);
@@ -385,7 +384,7 @@ export function LatheView({ simRef, statsRef }: { simRef: SimRef; statsRef: Stat
     return () => cancelAnimationFrame(raf);
   };
 
-  return <GLView style={{ flex: 1 }} msaaSamples={4} onContextCreate={onContextCreate} />;
+  return <GLView style={{ flex: 1 }} msaaSamples={0} onContextCreate={onContextCreate} />;
 }
 
 function noiseTexture() {
