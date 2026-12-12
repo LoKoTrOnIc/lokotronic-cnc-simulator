@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EXAMPLES } from '../engine/examples';
+import { highlightLine, parseProgram } from '../engine/gcode';
+import {
+  compileProgram,
+  defaultTools,
+  defaultWorkpiece,
+  HOME,
+  interpolate,
+  MachineState,
+  Segment,
+  ToolDef,
+  Workpiece,
+} from '../engine/latheSim';
+import { cutSegment, makeStock } from '../engine/material';
+
+export type Overlay =
+  | null
+  | 'menu'
+  | 'open'
+  | 'save'
+  | 'workpiece'
+  | 'tools'
+  | 'calc'
+  | 'help'
+  | 'editor';
+
+const emptyPrograms = () => ['', '', '', '', ''];
+
+export function useSimulator() {
+  const [programs, setPrograms] = useState<string[]>(() => {
+    const p = emptyPrograms();
+    p[0] = EXAMPLES[0].code;
+    return p;
+  });
+  const [activeProg, setActiveProg] = useState(0);
+  const [fileName, setFileName] = useState('desbaste_basico.nc');
+  const [wp, setWp] = useState<Workpiece>(defaultWorkpiece);
+  const [tools, setTools] = useState<ToolDef[]>(defaultTools);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [debug, setDebug] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(true);
+  const [sound, setSound] = useState(true);
+  const [viewMode, setViewMode] = useState<'xz' | 'machine'>('xz');
+  const [playing, setPlaying] = useState(false);
+  const [speedMul, setSpeedMul] = useState(1);
+  const [clock, setClock] = useState(0);
+  const [pos, setPos] = useState({ x: HOME.x, z: HOME.z });
+  const [segIndex, setSegIndex] = useState(0);
+  const [segT, setSegT] = useState(0);
+  const [trail, setTrail] = useState<{ x: number; z: number; rapid: boolean }[]>([]);
+  const [stock, setStock] = useState(() => makeStock(defaultWorkpiece()));
+  const [alarm, setAlarm] = useState<string | undefined>();
+  const [currentBlock, setCurrentBlock] = useState(0);
+  const [modals, setModals] = useState({
+    f: 0,
+    s: 0,
+    g: ['G28', 'G00', 'G97', 'G99', 'G21', 'G40', 'G80', 'G54', 'G18', 'T0101'],
+  });
+
+  const segmentsRef = useRef<Segment[]>([]);
+  const lastTs = useRef<number | null>(null);
+  const accTime = useRef(0);
+  const stockRef = useRef(stock);
+  const segIndexRef = useRef(0);
+  const segTRef = useRef(0);
+  const playingRef = useRef(false);
+  stockRef.current = stock;
+  playingRef.current = playing;
+
+  const source = programs[activeProg];
+  const blocks = useMemo(() => parseProgram(source), [source]);
+  const highlighted = useMemo(
+    () => source.split('\n').map((l) => highlightLine(l)),
+    [source]
+  );
+
+  const resetMotion = useCallback(
+    (nextWp?: Workpiece) => {
+      const w = nextWp ?? wp;
+      setPos({ x: HOME.x, z: HOME.z });
+      setSegIndex(0);
+      setSegT(0);
+      segIndexRef.current = 0;
+      segTRef.current = 0;
+      setTrail([]);
+      setClock(0);
+      setPlaying(false);
+      accTime.current = 0;
+      lastTs.current = null;
+      setStock(makeStock(w));
+      setAlarm(undefined);
+      setCurrentBlock(0);
+      setModals({
+        f: 0,
+        s: 0,
+        g: ['G28', 'G00', 'G97', 'G99', 'G21', 'G40', 'G80', 'G54', 'G18', 'T0101'],
+      });
+    },
+    [wp]
+  );
+
+  const compile = useCallback(() => {
+    const { segments, alarm: a } = compileProgram(source, wp);
+    segmentsRef.current = segments;
+    setAlarm(a);
+    return segments;
+  }, [source, wp]);
+
+  const play = useCallback(() => {
+    compile();
+    if (!segmentsRef.current.length) {
+      setAlarm('No hay movimientos en el programa');
+      return;
+    }
+    setPlaying(true);
+    lastTs.current = null;
+  }, [compile]);
+
+  const pause = useCallback(() => setPlaying(false), []);
+
+  const reset = useCallback(() => {
+    compile();
+    resetMotion();
+  }, [compile, resetMotion]);
+
+  const step = useCallback(() => {
+    const segs = segmentsRef.current.length ? segmentsRef.current : compile();
+    if (!segs.length) return;
+    const i = Math.min(segIndex, segs.length - 1);
+    const seg = segs[i];
+    setPos(seg.to);
+    setCurrentBlock(seg.blockIndex);
+    setModals({ f: seg.feed, s: seg.speed, g: ['G01'] });
+    if (seg.spindleOn && seg.kind !== 'rapid') {
+      const next = { ...stockRef.current, radii: [...stockRef.current.radii] };
+      cutSegment(next, seg);
+      setStock(next);
+    }
+    setTrail((t) => [...t, { x: seg.to.x, z: seg.to.z, rapid: seg.kind === 'rapid' }]);
+    setSegIndex(i + 1);
+    setSegT(0);
+    segIndexRef.current = i + 1;
+    segTRef.current = 0;
+    if (i + 1 >= segs.length) setPlaying(false);
+  }, [compile, segIndex]);
+
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    const loop = (ts: number) => {
+      if (!playingRef.current) return;
+      if (lastTs.current == null) lastTs.current = ts;
+      const dt = Math.min(0.05, (ts - lastTs.current) / 1000) * speedMul;
+      lastTs.current = ts;
+      accTime.current += dt;
+      setClock(accTime.current);
+
+      const segs = segmentsRef.current;
+      if (!segs.length) {
+        setPlaying(false);
+        return;
+      }
+      let i = segIndexRef.current;
+      let localT = segTRef.current;
+      let remain = dt;
+      while (i < segs.length && remain > 0) {
+        const seg = segs[i];
+        const dur = Math.max(seg.duration, 0.04);
+        const left = (1 - localT) * dur;
+        if (remain >= left) {
+          remain -= left;
+          const nextStock = { ...stockRef.current, radii: [...stockRef.current.radii] };
+          cutSegment(nextStock, seg);
+          stockRef.current = nextStock;
+          setStock(nextStock);
+          setPos(seg.to);
+          setCurrentBlock(seg.blockIndex);
+          setModals({ f: seg.feed, s: seg.speed, g: [] });
+          setTrail((t) => [...t.slice(-400), { x: seg.to.x, z: seg.to.z, rapid: seg.kind === 'rapid' }]);
+          i += 1;
+          localT = 0;
+        } else {
+          localT += remain / dur;
+          remain = 0;
+          const p = interpolate(seg, localT);
+          setPos(p);
+          setCurrentBlock(seg.blockIndex);
+          setModals({ f: seg.feed, s: seg.speed, g: [] });
+          setTrail((t) => [...t.slice(-400), { x: p.x, z: p.z, rapid: seg.kind === 'rapid' }]);
+        }
+      }
+      segIndexRef.current = i;
+      segTRef.current = localT;
+      setSegIndex(i);
+      setSegT(localT);
+      if (i >= segs.length) {
+        setPlaying(false);
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, speedMul]);
+
+  const machine: MachineState = {
+    x: pos.x,
+    z: pos.z,
+    f: modals.f,
+    s: modals.s,
+    abs: true,
+    diameterMode: true,
+    feedPerRev: true,
+    css: false,
+    spindleDir: playing ? 1 : 0,
+    tool: tools[0]?.position ?? 1,
+    offset: 1,
+    modal: modals.g,
+    running: playing,
+    finished: !playing && segIndex > 0 && segIndex >= segmentsRef.current.length,
+    blockIndex: currentBlock,
+    time: clock,
+    alarm,
+  };
+
+  const setSource = (text: string) => {
+    setPrograms((p) => {
+      const n = [...p];
+      n[activeProg] = text;
+      return n;
+    });
+  };
+
+  const loadExample = (code: string, name: string) => {
+    setSource(code);
+    setFileName(name);
+    setOverlay(null);
+    setTimeout(() => resetMotion(), 0);
+  };
+
+  return {
+    programs,
+    activeProg,
+    setActiveProg,
+    source,
+    setSource,
+    fileName,
+    setFileName,
+    wp,
+    setWp: (w: Workpiece) => {
+      setWp(w);
+      resetMotion(w);
+    },
+    tools,
+    setTools,
+    overlay,
+    setOverlay,
+    debug,
+    setDebug,
+    codeOpen,
+    setCodeOpen,
+    sound,
+    setSound,
+    viewMode,
+    setViewMode,
+    playing,
+    play,
+    pause,
+    reset,
+    step,
+    speedMul,
+    setSpeedMul,
+    machine,
+    highlighted,
+    blocks,
+    trail,
+    stock,
+    loadExample,
+    pos,
+    currentBlock,
+  };
+}
+
+export type SimApi = ReturnType<typeof useSimulator>;

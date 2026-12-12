@@ -1,0 +1,281 @@
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { colors } from '../theme';
+import type { SimApi } from '../state/useSimulator';
+import { XzView } from './XzView';
+import { Glyph } from './Icons';
+import {
+  CalcPanel,
+  FilePanel,
+  HelpPanel,
+  RadialMenu,
+  ToolsPanel,
+  WorkpiecePanel,
+} from './Panels';
+
+function Sq({
+  name,
+  onPress,
+  active,
+  tone,
+  wide,
+  led,
+}: {
+  name: string;
+  onPress: () => void;
+  active?: boolean;
+  tone?: 'olive' | 'play';
+  wide?: boolean;
+  led?: 'on' | 'off';
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.sq,
+        wide && styles.sqWide,
+        active && styles.sqOn,
+        tone === 'olive' && active && styles.sqOlive,
+        tone === 'play' && active && styles.sqPlay,
+      ]}
+    >
+      <Glyph name={name} size={wide ? 16 : 18} color={active ? '#f4fff8' : '#d5e6f0'} />
+      {led ? <View style={[styles.led, led === 'on' ? styles.ledOn : styles.ledOff]} /> : null}
+    </Pressable>
+  );
+}
+
+function fmt(n: number) {
+  return n.toFixed(3);
+}
+
+function clock(t: number) {
+  const s = Math.floor(t);
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  const pad = (x: number) => String(x).padStart(2, '0');
+  return `${pad(h)}:${pad(m % 60)}:${pad(s % 60)}`;
+}
+
+export function MainScreen({ sim }: { sim: SimApi }) {
+  const { machine } = sim;
+  const { width } = useWindowDimensions();
+  const codeWidth = Math.max(250, Math.min(430, Math.round(width * 0.3)));
+  return (
+    <View style={styles.root}>
+      <View style={styles.topBar}>
+        <Sq name="menu" onPress={() => sim.setOverlay('menu')} />
+        <View style={styles.clockBox}>
+          <Text style={styles.timer}>{clock(machine.time)}</Text>
+        </View>
+        <View style={{ flex: 1 }} />
+        <Sq name="gear" onPress={() => sim.setOverlay('tools')} />
+        <Sq name="door" onPress={() => {}} />
+        <Sq name="coolant" onPress={() => {}} />
+        <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
+        <Pressable
+          onPress={() => sim.setDebug(!sim.debug)}
+          style={[styles.sq, styles.sqWide, sim.debug && styles.sqOn]}
+        >
+          <Text style={styles.debugLbl}>DEBUG</Text>
+          <View style={[styles.led, sim.debug ? styles.ledOn : styles.ledOff]} />
+        </Pressable>
+        <Sq name={sim.playing ? 'pause' : 'play'} onPress={sim.playing ? sim.pause : sim.play} active={sim.playing} tone="play" />
+        <Sq name="stop" onPress={sim.reset} />
+        <Sq name="shot" onPress={sim.step} />
+        <Sq name="speaker" onPress={() => sim.setSound(!sim.sound)} led={sim.sound ? 'on' : 'off'} />
+      </View>
+
+      <View style={styles.body}>
+        <View style={styles.leftRail}>
+          <Sq name="xz" onPress={() => sim.setViewMode('xz')} active={sim.viewMode === 'xz'} tone="olive" />
+          <Sq name="side" onPress={() => sim.setViewMode('xz')} active={false} />
+          <Sq name="machine" onPress={() => sim.setViewMode('machine')} active={sim.viewMode === 'machine'} />
+          <Sq name="cam" onPress={() => sim.setCodeOpen(!sim.codeOpen)} active={sim.codeOpen} />
+          <Sq name="path" onPress={() => sim.setOverlay('help')} />
+          <Sq name="reset" onPress={sim.reset} />
+          <Sq name="axes" onPress={() => sim.setViewMode('xz')} />
+          <Sq name="tools" onPress={() => sim.setOverlay('tools')} />
+        </View>
+
+        <View style={styles.stage}>
+          <XzView sim={sim} />
+          <View style={styles.hud} pointerEvents="none">
+            <Text style={styles.file}>{sim.fileName}</Text>
+            <Text style={styles.f}>F = {fmt(machine.f)} [mm/rev]</Text>
+            <Text style={styles.s}>S = {fmt(machine.s)} [rpm]</Text>
+            <Text style={styles.abs}>ABSOLUTE :</Text>
+            <Text style={styles.x}>X = {fmt(machine.x)} [mm]</Text>
+            <Text style={styles.z}>Z = {fmt(machine.z)} [mm]</Text>
+            <Text style={styles.modals}>G28 | G00 | G97</Text>
+            <Text style={styles.modals}>G99 | G21 | G40 | G80</Text>
+            <Text style={styles.modals}>G54 | G18 | T0101</Text>
+            {machine.alarm ? <Text style={styles.alarm}>{machine.alarm}</Text> : null}
+            {sim.debug ? <Text style={styles.debug}>bloque {machine.blockIndex}</Text> : null}
+          </View>
+        </View>
+
+        {sim.codeOpen ? (
+          <View style={[styles.code, { width: codeWidth }]}>
+            <View style={styles.tabs}>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Pressable
+                  key={i}
+                  onPress={() => sim.setActiveProg(i)}
+                  style={[styles.tab, sim.activeProg === i && styles.tabOn]}
+                >
+                  <Text style={[styles.tabTxt, sim.activeProg === i && styles.tabTxtOn]}>O000{i + 1}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <ScrollView style={styles.editor}>
+              <ScrollView horizontal>
+                <View>
+                  {sim.highlighted.map((parts, i) => (
+                    <View key={i} style={[styles.line, i === sim.currentBlock && styles.lineOn]}>
+                      {parts.map((p, k) => (
+                        <Text key={k} style={{ color: p.color, fontFamily: 'monospace', fontSize: 13 }}>
+                          {p.text}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+            </ScrollView>
+            <View style={styles.codeBar}>
+              <Sq name="file" onPress={() => { sim.setSource(''); sim.setFileName('New Project'); }} />
+              <Sq name="open" onPress={() => sim.setOverlay('open')} />
+              <Sq name="save" onPress={() => sim.setOverlay('save')} />
+              <Sq name="keyb" onPress={() => sim.setOverlay('editor')} />
+              <Sq name="close" onPress={() => sim.setCodeOpen(false)} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {sim.overlay === 'menu' ? <RadialMenu sim={sim} /> : null}
+      {sim.overlay === 'workpiece' ? <WorkpiecePanel sim={sim} /> : null}
+      {sim.overlay === 'tools' ? <ToolsPanel sim={sim} /> : null}
+      {sim.overlay === 'calc' ? <CalcPanel onEsc={() => sim.setOverlay(null)} /> : null}
+      {sim.overlay === 'open' ? <FilePanel sim={sim} mode="open" /> : null}
+      {sim.overlay === 'save' ? <FilePanel sim={sim} mode="save" /> : null}
+      {sim.overlay === 'help' ? <HelpPanel onEsc={() => sim.setOverlay(null)} /> : null}
+      {sim.overlay === 'editor' ? (
+        <View style={styles.fullEditWrap}>
+          <View style={styles.fullEditBar}>
+            <Pressable onPress={() => sim.setOverlay(null)} style={styles.esc}>
+              <Text style={styles.escTxt}>ESC</Text>
+            </Pressable>
+            <Text style={styles.escTxt}>EDITOR</Text>
+          </View>
+          <TextInput
+            multiline
+            value={sim.source}
+            onChangeText={sim.setSource}
+            style={styles.fullEdit}
+            textAlignVertical="top"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#121820' },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 5,
+    backgroundColor: '#121820',
+  },
+  clockBox: { marginLeft: 4 },
+  timer: {
+    color: '#f2f6fa',
+    fontSize: 26,
+    fontWeight: '500',
+    fontFamily: 'monospace',
+    letterSpacing: 1,
+  },
+  body: { flex: 1, flexDirection: 'row' },
+  leftRail: {
+    width: 48,
+    paddingTop: 2,
+    gap: 6,
+    alignItems: 'center',
+  },
+  stage: { flex: 1, backgroundColor: '#161d27' },
+  hud: { position: 'absolute', left: 8, top: 6 },
+  file: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13, marginBottom: 2 },
+  f: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13 },
+  s: { color: '#7dff9a', fontFamily: 'monospace', fontSize: 13 },
+  abs: { color: '#3d7dff', marginTop: 8, fontFamily: 'monospace', fontSize: 13, fontWeight: '700' },
+  x: { color: '#49b7ff', fontSize: 16, fontFamily: 'monospace', fontWeight: '700' },
+  z: { color: '#49b7ff', fontSize: 16, fontFamily: 'monospace', fontWeight: '700' },
+  modals: { color: '#c5d0da', marginTop: 1, fontFamily: 'monospace', fontSize: 12 },
+  alarm: { color: colors.red, marginTop: 8, fontWeight: '700' },
+  debug: { color: colors.yellow, marginTop: 6, fontFamily: 'monospace', fontSize: 11 },
+  code: {
+    backgroundColor: '#1c222b',
+    borderLeftWidth: 1,
+    borderColor: '#3a4654',
+    borderWidth: 1,
+    borderRadius: 2,
+    margin: 4,
+    marginLeft: 0,
+  },
+  tabs: { flexDirection: 'row', backgroundColor: '#252c36', borderBottomWidth: 1, borderColor: '#3d4a58' },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 7 },
+  tabOn: { backgroundColor: '#2f6f86' },
+  tabTxt: { color: '#9eb0c0', fontSize: 11, fontFamily: 'monospace' },
+  tabTxtOn: { color: '#f4fbff', fontWeight: '700' },
+  editor: { flex: 1, paddingVertical: 6, paddingHorizontal: 8, backgroundColor: '#232830' },
+  line: { flexDirection: 'row', minHeight: 20, alignItems: 'center' },
+  lineOn: { backgroundColor: '#2a4454' },
+  codeBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    padding: 6,
+    gap: 6,
+    backgroundColor: '#1a2028',
+    borderTopWidth: 1,
+    borderColor: '#3a4654',
+  },
+  sq: {
+    width: 40,
+    height: 36,
+    backgroundColor: '#1c3142',
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#5d7586',
+  },
+  sqWide: { width: 62 },
+  sqOn: { backgroundColor: '#24586e', borderColor: '#8fd0e4' },
+  sqOlive: { backgroundColor: '#6d7424', borderColor: '#c6d15a' },
+  sqPlay: { backgroundColor: '#1f6a3a', borderColor: '#7dff9a' },
+  debugLbl: { color: '#e7f3fb', fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+  led: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#0b1218',
+  },
+  ledOn: { backgroundColor: '#3dff6a' },
+  ledOff: { backgroundColor: '#5a6874' },
+  fullEditWrap: { ...StyleSheet.absoluteFill, backgroundColor: '#121820', zIndex: 30 },
+  fullEditBar: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, backgroundColor: '#16324a' },
+  fullEdit: { flex: 1, color: '#b6ff9a', fontFamily: 'monospace', padding: 12, fontSize: 15 },
+  esc: { backgroundColor: '#0e2436', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 3, borderWidth: 1, borderColor: '#5d7586' },
+  escTxt: { color: '#dff', fontWeight: '700' },
+});
